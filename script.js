@@ -1,14 +1,30 @@
-console.log("script.js is connected");
+// 读取这个浏览器保存的事项；首次使用从空列表开始。
+// Load this browser's saved events; start empty on the first visit.
+const storageKey = "reminders";
+let storageMessage = "";
+let reminders = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  if (!Array.isArray(saved) || !saved.every(item => item &&
+    typeof item.title === "string" && item.title.trim() &&
+    isValidDate(item.date) && isValidTime(item.time) &&
+    ["Low", "Medium", "High"].includes(item.priority))) {
+    throw new Error("Invalid saved reminders");
+  }
+  reminders = saved;
+} catch {
+  storageMessage = "Saved reminders could not be loaded. New entries will stay here until you leave.";
+}
 
-// 五条示例提醒，每条都有名称、日期、时间和优先级。
-// Five example reminders, each with a title, date, time, and priority.
-const reminders = [
-  { title: "Coding class", date: "2026-10-26", time: "10:00", priority: "High" },
-  { title: "Group meeting", date: "2026-10-27", time: "15:00", priority: "Medium" },
-  { title: "Read course notes", date: "2026-10-28", time: "18:00", priority: "Low" },
-  { title: "Prepare class presentation", date: "2026-10-29", time: "16:00", priority: "Medium" },
-  { title: "Submit coding assignment", date: "2026-10-30", time: "23:59", priority: "High" }
-];
+// 保存整个数组，不保存筛选后的列表。 / Save the whole array, not just the filtered list.
+function saveReminders() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(reminders));
+    storageMessage = "";
+  } catch {
+    storageMessage = "Your browser could not save these changes. Keep this page open to retain them.";
+  }
+}
 
 // 找到需要更新的区域，保留原来的表单节点。 / Find output areas and keep the existing form nodes.
 const reminderList = document.getElementById("reminder-list");
@@ -205,6 +221,7 @@ reminderForm.addEventListener("submit", event => {
       priority: selectedPriority.value.charAt(0).toUpperCase() + selectedPriority.value.slice(1)
     };
     reminders.push(reminder);
+    saveReminders();
     lastSavedReminder = reminder;
     saveStatus = "saved";
     inputErrors["event-date"] = "";
