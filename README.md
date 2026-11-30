@@ -6,50 +6,51 @@
 
 ## Project Log
 
-### Week 11 — November 23, 2026
+### Week 11 — November 23–30, 2026
 
-**Self-check** — Adding an event works, but new reminders disappear after a refresh. The peer test found no major bugs in the functions tried, but the priority filter was easy to miss.
+**Main user story** — As a student, I want to quickly save an event with its date and time so that I can find it again and remember what is coming up.
 
-**Main story** — As a student, I want to add an event with a name, date, and time so that I can remember it later.
+**Live page** — https://jm11420-ship-it.github.io/f26-nyu-project-ma-jiaming/
 
-| Acceptance criterion | Status | Notes |
-| --- | --- | --- |
-| Save an event with a name, date, and time. | Done | The event appears in the list with a confirmation message. |
-| Stop saving when required fields are empty and show a message. | Done | Missing information is flagged without adding an event. |
-| Keep saved events after refreshing. | Missing | Refreshing restores the five examples and removes new entries. |
+**Current status** — The November 30 changes are tested in the local preview. Publishing this version and checking it on GitHub Pages are still pending.
 
-**Design change** — The form also requires Low, Medium, or High priority. This replaces choosing reminder times manually; timed alerts are not built yet.
+**Self-check**
 
-**User and situation** — A student wants to quickly record an upcoming event and find it again later, without setting up a detailed calendar.
+| Acceptance criterion | Local preview result |
+| --- | --- |
+| Save a name, date, and time. | Done — the event appears with a confirmation. |
+| Stop empty or invalid entries and explain the problem. | Done — messages appear beside the fields. |
+| Keep saved events after refreshing. | Done — localStorage saves and restores the list. |
+
+**Punch list results**
+
+- [x] Keep events after refresh (main-story audit).
+- [x] Make the priority filter more visible (peer test).
+- [x] Show specific date/time errors on Save and Enter (feedback).
+- [x] Replace the fixed reminder example and inactive Got it button (page audit).
+- Also added default Low, soonest-first order, removal, a collapsed Past events section, and Up next in the empty desktop area.
+- **Cut:** closed-page notifications and phone alarm integration. This version shows orange prompts inside the open page, using the device clock. It does not send background notifications.
+
+**Reminder timing** — Low: 30 minutes before. Medium: 60 and 30 minutes before. High: 1 day, 60 minutes, and 30 minutes before. Got it acknowledges that alert; the next scheduled alert can still appear. Opening the page late shows only the latest relevant alert. Times follow the device's local time zone.
+
+**User and situation** — A student wants to record a meeting quickly without setting up a detailed calendar.
 
 **Test tasks**
 
-1. You have an important group meeting tomorrow at 5:00 PM. Add a high-priority reminder for it. After refreshing the page, try to find the reminder again.
-2. You want to focus on your most important events. Find your high-priority reminders, then return to the complete list.
+1. Add tomorrow's 5 PM group meeting as High priority. Refresh and try to find it again.
+2. Find high-priority events, then return to all upcoming events.
 
-**User test notes**
+**What my user test showed** — A classmate saved an event successfully, but needed my hint to find the priority filter. I gave the filter a clearer label and blue background. The classmate did not test refreshing; that result is still untested by a peer. Other feedback led to clearer errors, default Low, and the desktop layout change.
 
-- Maker: Jiaming Ma
-- Tester: a classmate
+**Implementation checks** — Assisted browser tests passed for save/refresh/reopen, invalid entries, filtering with an unfinished form, duplicate Save clicks, removal, and 375px/1440px layouts. A controlled clock crossed the alert times to check popups, queued events, and Got it after refresh. No uncaught JavaScript errors. These are implementation checks, not another classmate test.
 
-| Task | Result | Where they hesitated or got stuck | What they expected |
-| --- | --- | --- | --- |
-| 1 | Partly tested | Saving worked. The tester did not try refreshing. | Not recorded. |
-| 2 | With trouble | The tester noticed the priority filter only after I pointed it out, then used it successfully. | Not recorded. |
+**Changes since Week 4** — Kept the blue/orange colors and simple form. Added the event list for reviewing entries and placed a real Up next card below the desktop introduction. The orange reminder now appears as a popup instead of a fixed example.
 
-Test summary (paraphrased): The functions tried worked; the main issues were how easy the page was to understand and use.
+**The hardest problem and solution** — Keeping the saved data, filtered list, and reminder prompts consistent. Handlers update the same event array; the page reads that state, while localStorage keeps it after a refresh.
 
-Most surprising finding: The filter worked, but the tester needed a hint to find it.
+**Next** — Get feedback on this preview, then publish and repeat the checks on the public page. With more time, explore reminders that work after the page is closed.
 
-**Feedback and next changes** — Use the empty upper-left area on desktop and place Reminder above Upcoming reminders. Make date/time errors clearer and use Low as the default priority. The Reminder section is still an example; later it should show the nearest future event rather than a past one. These changes are not implemented yet.
-
-**Punch list — planned**
-
-- **Must ship:** keep saved events after refresh (main-story audit); make the priority filter easier to notice (peer test); make date/time feedback clear and consistent on Save (feedback; validation already exists); clearly identify the reminder example and resolve its inactive Got it action (page audit).
-- **Nice to have:** improve the desktop layout, default priority to Low, and connect Reminder to the nearest future event.
-- **Cut:** no semester scope cuts decided yet.
-
-Still to check with a tester: refresh and at least one task on a phone or in a narrow window. Returning from High to All was not separately recorded.
+**AI use** — I discussed the reminder scope with AI and used its help to implement and test storage, local-time alerts, and layout changes.
 
 ### Week 10 — November 21, 2026
 

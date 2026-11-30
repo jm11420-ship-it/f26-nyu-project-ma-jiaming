@@ -17,7 +17,7 @@ try {
     if (!Array.isArray(item.acknowledged)) item.acknowledged = [];
   });
 } catch {
-  storageMessage = "Saved reminders could not be loaded. New entries will stay here until you leave.";
+  storageMessage = "Saved reminders could not be loaded.";
 }
 
 const reminderList = document.getElementById("reminder-list");
