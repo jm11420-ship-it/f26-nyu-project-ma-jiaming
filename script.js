@@ -180,7 +180,7 @@ function dueOffset(reminder, now) {
 // 提醒不受列表筛选影响；同一时间多条按先后依次显示。 / Alerts ignore the list filter and appear one at a time.
 function checkAlerts(now) {
   if (document.hidden) return;
-  if (activeReminder && (!reminders.includes(activeReminder) || eventTimestamp(activeReminder) <= now)) {
+  if (activeReminder && (!reminders.includes(activeReminder) || dueOffset(activeReminder, now) === null)) {
     reminderDialog.close();
     activeReminder = null;
   }
