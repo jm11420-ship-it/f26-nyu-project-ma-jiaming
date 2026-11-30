@@ -1,8 +1,6 @@
 <!doctype html>
-<!-- 设计稿区块：页头简介、添加提醒及保存反馈、提醒示例、页脚。
-     Mockup sections: introduction, add reminder with save feedback, reminder example, footer.
-     作业6新增了提醒列表，放在表单下方。
-     Assignment 6 adds the reminders list below the form. -->
+<!-- 保留简单录入流程，并把下一件事放在上方。
+     Keep the simple entry flow and show the next event near the top. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -20,21 +18,34 @@
       <!-- 简介与表单是一组：手机上下排，电脑左右排。
            Keep the introduction and form together: stacked on mobile, side by side on desktop. -->
       <section class="intro-form" aria-labelledby="page-heading">
-        <header>
-          <h1 id="page-heading">Student Reminder</h1>
-          <p>Add an event and choose a priority. The tool sets the reminder timing for you.</p>
-        </header>
+        <div class="intro-summary">
+          <header>
+            <h1 id="page-heading">Student Reminder</h1>
+            <p>Add an event, choose a priority, and get a reminder while this page is open.</p>
+            <p class="device-clock" id="device-time"></p>
+          </header>
+          <!-- 这里显示真实的下一件事；不再使用固定日期示例。
+               Show the actual next event instead of a fixed-date example. -->
+          <section class="panel next-reminder" id="next-reminder" aria-labelledby="next-heading">
+            <h2 id="next-heading">Up next</h2>
+            <h3 id="up-next-title">No upcoming events</h3>
+            <p id="up-next-details">Add an event to get started.</p>
+            <p class="countdown" id="up-next-countdown"></p>
+            <p id="up-next-priority"></p>
+          </section>
+        </div>
         <!-- label的for对应输入框的id，点击标签也能定位输入框。
              Matching label for and input id lets a label focus its input.
              aria-labelledby让读屏工具通过对应标题识别表单。
              aria-labelledby gives the form its heading as an accessible name. -->
         <div class="panel" id="add-reminder">
           <h2 id="add-heading">Add a reminder</h2>
-          <p class="note" id="preview-note">New reminders stay on this page until you refresh.</p>
+          <p class="note" id="preview-note">Reminders are saved in this browser.</p>
           <form id="reminder-form" aria-labelledby="add-heading" aria-describedby="preview-note" novalidate>
             <div class="field full-width">
               <label for="event-name">Event name</label>
-              <input id="event-name" name="event-name" type="text" placeholder="Group meeting" required />
+              <input id="event-name" name="event-name" type="text" placeholder="Group meeting" aria-describedby="name-error" required />
+              <p class="input-error" id="name-error" aria-live="polite" hidden></p>
             </div>
             <div class="field">
               <label for="event-date">Date</label>
@@ -56,11 +67,14 @@
             <fieldset class="full-width" aria-describedby="priority-help">
               <legend>Priority</legend>
               <div class="priority-options">
-                <label class="priority-option"><input type="radio" name="priority" value="low" required /> Low</label>
+                <label class="priority-option"><input type="radio" name="priority" value="low" required checked /> Low</label>
                 <label class="priority-option"><input type="radio" name="priority" value="medium" /> Medium</label>
                 <label class="priority-option"><input type="radio" name="priority" value="high" /> High</label>
               </div>
-              <p id="priority-help">Choose a priority. Reminder timing is set for you.</p>
+              <div id="priority-help">
+                <p>Remind me before the event:</p>
+                <p>Low: 30 min · Medium: 1 hr and 30 min<br />High: 1 day, 1 hr, and 30 min</p>
+              </div>
             </fieldset>
             <!-- 点击按钮或按Enter都通过表单提交处理。
                  Clicking Save or pressing Enter uses the same form submit handler. -->
@@ -70,15 +84,17 @@
         </div>
       </section>
 
-      <!-- 提醒列表：先显示示例，再添加用户保存的事项。
-           Show example reminders first, then add the user's saved entries. -->
+      <p id="storage-message" role="status"></p>
+
+      <!-- 即将发生的事项按时间排序；筛选不影响提醒弹窗。
+           Sort future events by time; filtering does not stop reminder popups. -->
       <section class="panel upcoming" aria-labelledby="upcoming-heading">
         <header>
           <h2 id="upcoming-heading">Upcoming reminders</h2>
-          <p class="note">Includes examples. New reminders appear at the end of the list.</p>
+          <p class="note">Your upcoming events, soonest first.</p>
           <!-- 筛选只控制下面的列表，不改变正在填写的表单。 / The filter changes the list, not the form being filled in. -->
           <div class="field priority-filter">
-            <label for="priority-filter">Show priority</label>
+            <label for="priority-filter">Filter by priority</label>
             <select id="priority-filter">
               <option value="All">All</option>
               <option value="High">High</option>
@@ -92,23 +108,30 @@
         <div id="reminder-list"></div>
       </section>
 
-      <!-- 提醒示例：“提前30分钟”只是示例文字，优先级规则尚未确定。
-           The 30-minute message is sample text; priority timing is not decided yet. -->
-      <section class="panel state-example reminder" aria-labelledby="reminder-heading">
-        <p class="note">Reminder state example</p>
-        <h2 id="reminder-heading">Reminder</h2>
-        <p><strong>Group meeting</strong></p>
-        <p><time datetime="2026-10-13T15:00">2026-10-13 at 15:00</time></p>
-        <p><strong>Starts in 30 minutes</strong></p>
-        <button type="button">Got it</button>
-      </section>
+      <!-- 已过去的事项收起来，保留记录而不占据Upcoming列表。
+           Keep past events in a folded section instead of the upcoming list. -->
+      <details class="panel" id="past-section" hidden>
+        <summary>Past events (<span id="past-count">0</span>)</summary>
+        <div id="past-list"></div>
+      </details>
     </main>
 
-    <!-- 页脚：说明计划中的功能，以及当前预览的限制。
-         Footer: explains the planned behavior and the limits of this preview. -->
+    <!-- dialog提供键盘焦点管理；Got it由脚本记录为已确认。
+         The dialog manages keyboard focus; the script remembers Got it acknowledgements. -->
+    <dialog id="reminder-dialog" aria-labelledby="alert-heading">
+      <h2 id="alert-heading">Reminder</h2>
+      <h3 id="alert-title"></h3>
+      <p id="alert-details"></p>
+      <p class="countdown" id="alert-countdown"></p>
+      <p id="alert-priority"></p>
+      <button id="dismiss-reminder" type="button" autofocus>Got it</button>
+    </dialog>
+
+    <!-- 说明当前提醒的范围，不承诺关闭网页后的通知。
+         Describe the current reminder scope without promising closed-page notifications. -->
     <footer>
-      <p>Planned behavior: reminders appear while this page is open.</p>
-      <p>New reminders are kept on this page and cleared when you refresh. Timed notifications are planned.</p>
+      <p>Times follow your device's clock and time zone.</p>
+      <p>Keep this page open for reminders. No alerts are sent after you close it.</p>
     </footer>
     <script src="script.js"></script>
   </body>

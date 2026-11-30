@@ -4,8 +4,8 @@
    Grid用于页面间距、介绍与表单并排、日期时间同排和列表信息对齐。
    Flex: priority options form a wrapping row inside the form grid.
    Flex用于表单网格内部的优先级选项。
-   Normal flow: text, state examples and footer stay in reading order.
-   文字、状态示例和页脚保持正常文档流。 */
+   Normal flow: text and footer stay in reading order.
+   文字和页脚保持正常文档流。 */
 
 /* 清除默认边距 / Remove default spacing. */
 *,
@@ -49,13 +49,26 @@ body {
   gap: 24px;
 }
 
-.intro-form > header p {
+.intro-summary {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+
+.intro-summary > header p {
   max-width: 48ch;
+}
+
+.device-clock {
+  margin-top: 16px;
+  color: #46556c;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 防止较长内容撑宽网格 / Allow long content to fit inside grid columns. */
 .page > *,
 .intro-form > *,
+.intro-summary > *,
 form > * {
   min-width: 0;
 }
@@ -134,11 +147,16 @@ fieldset {
 .input-help,
 .input-error {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .input-error {
   font-weight: 600;
+  color: #9b3514;
+}
+
+[aria-invalid="true"] {
+  border-color: #9b3514 !important;
 }
 
 /* 在保存按钮下显示结果，用原来的警示色标记错误。
@@ -149,8 +167,15 @@ fieldset {
   overflow-wrap: anywhere;
 }
 
-.save-message:empty {
+.save-message:empty,
+#storage-message:empty {
   display: none;
+}
+
+#storage-message:not(:empty) {
+  padding: 16px;
+  border-left: 4px solid var(--amber);
+  background: #fff5df;
 }
 
 .save-error {
@@ -184,9 +209,19 @@ input[type="radio"] {
   accent-color: var(--blue);
 }
 
+.priority-option:has(input:checked) {
+  border-color: var(--blue);
+  background: #eef3ff;
+}
+
 input:focus-visible,
 select:focus-visible,
 button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+summary:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -206,8 +241,8 @@ button {
 
 /* 第二处section Grid：统一标题与列表间距，每条事项再对齐信息。
    Second section grid: space the heading and list; item grids align event details.
-   保留后加的列表，便于回顾示例和用户新添加的事项。
-   Keep the added list for reviewing examples and newly saved reminders. */
+   保留后加的列表，便于回顾和管理事项。
+   Keep the list for reviewing and managing saved events. */
 .upcoming {
   display: grid;
   gap: 16px;
@@ -217,10 +252,15 @@ button {
   margin-bottom: 0;
 }
 
-/* 筛选框沿用表单样式，手机上不超出卡片。 / Reuse form styles and keep the filter inside the panel on mobile. */
+/* 用浅蓝背景突出筛选入口，手机上仍保持完整宽度。
+   Make the filter easier to notice with a pale blue background. */
 .priority-filter {
-  max-width: 240px;
+  max-width: 360px;
   margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  background: #eef3ff;
 }
 
 .reminder-item {
@@ -245,7 +285,7 @@ button {
   border-radius: 4px;
   background: var(--amber);
   font-family: "Inter", Arial, sans-serif;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -253,16 +293,89 @@ strong {
   font-weight: 600;
 }
 
-/* 提醒示例使用正常文档流，限制宽度便于阅读。
-   The reminder example uses normal flow with a readable width. */
-.state-example {
-  width: 100%;
-  max-width: 640px;
-  justify-self: center;
+.next-reminder {
+  border: 2px solid var(--amber);
+  overflow-wrap: anywhere;
 }
 
-.reminder {
-  border: 2px solid var(--amber);
+.countdown {
+  font-weight: 600;
+}
+
+.starting-soon {
+  background: #fff5df;
+  border-color: #c87916;
+}
+
+.reminder-item.starting-soon {
+  padding: 16px;
+  border-left: 4px solid #c87916;
+}
+
+.priority-high,
+.priority-medium,
+.priority-low {
+  justify-self: start;
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.priority-high {
+  background: #ffdfb4;
+  color: #6b3600;
+}
+
+.priority-medium {
+  background: #e6edff;
+  color: #23458f;
+}
+
+.priority-low {
+  background: #edf0f5;
+  color: #3c4b61;
+}
+
+.remove-reminder {
+  justify-self: start;
+  border: 1px solid #69758a;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px 16px;
+}
+
+summary {
+  min-height: 48px;
+  padding: 8px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* 原生dialog将橙色提醒放在页面上方，并保留键盘操作。
+   A native dialog places the orange reminder above the page and supports keyboard use. */
+#reminder-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 24px;
+  border: 3px solid #c87916;
+  border-radius: 8px;
+  background: #fff5df;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+#reminder-dialog::backdrop {
+  background: rgb(23 36 59 / 38%);
+}
+
+#dismiss-reminder {
+  width: 100%;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 /* 功能限制放在页脚，不占用表单；标题沿用现有网页的蓝色。
@@ -286,10 +399,6 @@ footer {
     gap: 48px;
   }
 
-  .intro-form > header {
-    padding-top: 48px;
-  }
-
   form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -299,7 +408,7 @@ footer {
   }
 
   .reminder-item {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 16px;
   }

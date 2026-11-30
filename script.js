@@ -1,6 +1,7 @@
-// 读取这个浏览器保存的事项；首次使用从空列表开始。
-// Load this browser's saved events; start empty on the first visit.
+// localStorage保存这个浏览器的事项，首次使用为空。
+// localStorage keeps events in this browser; a first visit starts empty.
 const storageKey = "reminders";
+const alertMinutes = { Low: [30], Medium: [60, 30], High: [1440, 60, 30] };
 let storageMessage = "";
 let reminders = [];
 try {
@@ -12,11 +13,31 @@ try {
     throw new Error("Invalid saved reminders");
   }
   reminders = saved;
+  reminders.forEach(item => {
+    if (!Array.isArray(item.acknowledged)) item.acknowledged = [];
+  });
 } catch {
   storageMessage = "Saved reminders could not be loaded. New entries will stay here until you leave.";
 }
 
-// 保存整个数组，不保存筛选后的列表。 / Save the whole array, not just the filtered list.
+const reminderList = document.getElementById("reminder-list");
+const reminderCount = document.getElementById("reminder-count");
+const reminderForm = document.getElementById("reminder-form");
+const eventName = document.getElementById("event-name");
+const eventDate = document.getElementById("event-date");
+const eventTime = document.getElementById("event-time");
+const saveMessage = document.getElementById("save-message");
+const prioritySelect = document.getElementById("priority-filter");
+const reminderDialog = document.getElementById("reminder-dialog");
+let lastSavedReminder = null;
+let saveStatus = "idle";
+let priorityFilter = "All";
+let activeReminder = null;
+let activeOffset = null;
+let lastMinute = null;
+const inputErrors = { "event-name": "", "event-date": "", "event-time": "" };
+
+// 保存完整数组，也记住已确认的提醒。 / Save every event, including acknowledged alerts.
 function saveReminders() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(reminders));
@@ -26,99 +47,169 @@ function saveReminders() {
   }
 }
 
-// 找到需要更新的区域，保留原来的表单节点。 / Find output areas and keep the existing form nodes.
-const reminderList = document.getElementById("reminder-list");
-const reminderCount = document.getElementById("reminder-count");
-const reminderForm = document.getElementById("reminder-form");
-const eventName = document.getElementById("event-name");
-const eventDate = document.getElementById("event-date");
-const eventTime = document.getElementById("event-time");
-const saveMessage = document.getElementById("save-message");
-const prioritySelect = document.getElementById("priority-filter");
+// 不加Z：输入的日期时间按设备本地时区读取。 / Without Z, the input uses the device's local time zone.
+function eventTimestamp(reminder) {
+  return new Date(reminder.date + "T" + reminder.time).getTime();
+}
 
-// 记住最近保存项和表单结果，让学生确认记录。 / Remember the latest save and form result for confirmation.
-let lastSavedReminder = null;
-let saveStatus = "idle"; // idle：正在填写；saved：已保存；error：需修改。 / Editing, saved, or invalid.
-let priorityFilter = "All"; // 当前要看的优先级。 / The priority currently being viewed.
-const inputErrors = { "event-date": "", "event-time": "" };
-
-// 输入一条提醒，返回它是否符合当前筛选。 / Take one reminder and return whether it matches the filter.
+// 返回是否符合筛选。 / Return whether this event matches the selected priority.
 function matchesPriority(reminder) {
   return priorityFilter === "All" || reminder.priority === priorityFilter;
 }
 
-// render: 重画列表、最新标记、数量和表单反馈。 / Draw reminders, the latest marker, count, and form feedback.
-function render() {
-  // 每次先清空，避免重复画出相同事项。 / Clear the old list so redrawing does not duplicate items.
-  reminderList.innerHTML = "";
-  let shown = 0;
+function upcomingReminders(now) {
+  return reminders.filter(item => eventTimestamp(item) > now)
+    .sort((a, b) => eventTimestamp(a) - eventTimestamp(b));
+}
 
-  reminders.forEach(reminder => {
-    // 不符合筛选的这一条直接跳过。 / Skip this reminder when it does not match.
-    if (!matchesPriority(reminder)) return;
+function timeUntil(reminder, now) {
+  const minutes = Math.max(1, Math.ceil((eventTimestamp(reminder) - now) / 60000));
+  if (minutes < 60) return "Starts in " + minutes + (minutes === 1 ? " minute" : " minutes");
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return "Starts in " + hours + (hours === 1 ? " hour" : " hours") + (rest ? " " + rest + " min" : "");
+}
 
-    const article = document.createElement("article");
-    article.className = "reminder-item";
-    const title = document.createElement("h3");
-    title.textContent = reminder.title;
-
-    // 读取状态，判断这一条是否刚保存。 / Read state to check whether this is the latest save.
-    if (reminder === lastSavedReminder) {
-      const marker = document.createElement("span");
-      marker.className = "new-label";
-      marker.textContent = "Just added";
-      title.appendChild(document.createTextNode(" "));
-      title.appendChild(marker);
-    }
-
-    const dateLine = document.createElement("p");
-    const dateTime = document.createElement("time");
-    dateTime.dateTime = reminder.date + "T" + reminder.time;
-    dateTime.textContent = reminder.date + " at " + reminder.time;
-    dateLine.appendChild(dateTime);
-
-    const priority = document.createElement("p");
-    priority.textContent = "Priority: " + reminder.priority;
-    article.appendChild(title);
-    article.appendChild(dateLine);
-    article.appendChild(priority);
-    reminderList.appendChild(article);
-    shown += 1;
+// 用textContent显示用户输入，避免把事项名称当HTML运行。 / Display event names as text, not HTML.
+function makeReminderCard(reminder, past) {
+  const article = document.createElement("article");
+  article.className = "reminder-item";
+  const title = document.createElement("h3");
+  title.textContent = reminder.title;
+  if (reminder === lastSavedReminder) {
+    const marker = document.createElement("span");
+    marker.className = "new-label";
+    marker.textContent = "Just added";
+    title.append(" ", marker);
+  }
+  const date = document.createElement("time");
+  date.dateTime = reminder.date + "T" + reminder.time;
+  date.textContent = reminder.date + " at " + reminder.time;
+  const priority = document.createElement("p");
+  priority.className = "priority-badge priority-" + reminder.priority.toLowerCase();
+  priority.textContent = reminder.priority + " priority";
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "remove-reminder";
+  remove.textContent = "Remove";
+  remove.setAttribute("aria-label", "Remove " + reminder.title);
+  remove.addEventListener("click", () => {
+    reminders = reminders.filter(item => item !== reminder);
+    if (lastSavedReminder === reminder) { lastSavedReminder = null; saveStatus = "idle"; }
+    saveReminders();
+    render();
+    // 删除后焦点回到列表入口。 / Return focus to a stable control after removing its card.
+    if (past && !document.getElementById("past-section").hidden) document.querySelector("#past-section summary").focus();
+    else prioritySelect.focus();
   });
+  article.append(title, date, priority, remove);
+  return article;
+}
 
-  // 从本次循环计算数量，不累计点击次数。 / Count the displayed items, not button clicks.
-  reminderCount.textContent = "Showing " + shown + " of " + reminders.length + " reminders";
-
-  if (shown === 0) {
-    const emptyMessage = document.createElement("p");
-    emptyMessage.textContent = "No reminders match this priority. Choose All or add a reminder.";
-    reminderList.appendChild(emptyMessage);
+function renderLists(now) {
+  const upcoming = upcomingReminders(now);
+  const visible = upcoming.filter(matchesPriority);
+  reminderList.replaceChildren();
+  visible.forEach(item => reminderList.appendChild(makeReminderCard(item, false)));
+  reminderCount.textContent = "Showing " + visible.length + " of " + upcoming.length + " upcoming reminders";
+  if (!visible.length) {
+    const empty = document.createElement("p");
+    empty.textContent = upcoming.length ? "No reminders match this priority. Choose All to see your events." :
+      "No upcoming reminders. Add an event to get started.";
+    reminderList.appendChild(empty);
   }
+  // 过期事项仍保留，收进折叠区。 / Keep past events in a collapsed section instead of deleting them.
+  const past = reminders.filter(item => eventTimestamp(item) <= now)
+    .sort((a, b) => eventTimestamp(b) - eventTimestamp(a));
+  document.getElementById("past-section").hidden = past.length === 0;
+  document.getElementById("past-count").textContent = past.length;
+  const pastList = document.getElementById("past-list");
+  pastList.replaceChildren();
+  past.forEach(item => pastList.appendChild(makeReminderCard(item, true)));
+}
 
-  if (saveStatus === "saved") {
-    saveMessage.textContent = "Reminder saved. " + lastSavedReminder.title +
-      " was added to the list. Enter another event to save a new reminder.";
-    if (!matchesPriority(lastSavedReminder)) {
-      saveMessage.textContent = "Reminder saved. " + lastSavedReminder.title +
-        " is hidden by the current filter. Choose All to see it.";
-    }
+function render() {
+  const now = Date.now();
+  renderLists(now);
+  if (saveStatus === "saved" && lastSavedReminder) {
+    saveMessage.textContent = "Reminder saved. " + lastSavedReminder.title + " was added.";
+    if (!matchesPriority(lastSavedReminder)) saveMessage.textContent += " Choose All to see it; your current filter hides it.";
   } else if (saveStatus === "error") {
-    saveMessage.textContent = "Enter an event name, a valid date and time, and choose a priority.";
-  } else {
-    saveMessage.textContent = "";
-  }
+    saveMessage.textContent = "Check the highlighted fields, then save again.";
+  } else saveMessage.textContent = "";
   saveMessage.classList.toggle("save-error", saveStatus === "error");
-
-  // 日期和时间的错误显示也由状态决定。 / Date and time error displays also come from state.
   Object.keys(inputErrors).forEach(id => {
     const input = document.getElementById(id);
     const error = document.getElementById(id.replace("event-", "") + "-error");
-    const message = inputErrors[id];
-    input.setCustomValidity(message);
-    input.setAttribute("aria-invalid", String(message !== ""));
-    error.textContent = message;
-    error.hidden = message === "";
+    input.setAttribute("aria-invalid", String(inputErrors[id] !== ""));
+    error.textContent = inputErrors[id];
+    error.hidden = inputErrors[id] === "";
   });
+  document.getElementById("storage-message").textContent = storageMessage;
+  updateTime();
+}
+
+// 每次读取真实系统时间，不靠计时器逐秒减数。 / Read the system clock each time, not a counted-down timer.
+function updateTime() {
+  const now = Date.now();
+  document.getElementById("device-time").textContent = "Device time: " +
+    new Date(now).toLocaleString("en-US", {
+      month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
+      hourCycle: "h23", timeZoneName: "short"
+    });
+  const next = upcomingReminders(now)[0];
+  document.getElementById("up-next-title").textContent = next ? next.title : "Nothing coming up yet";
+  document.getElementById("up-next-details").textContent = next ? next.date + " at " + next.time : "Add a reminder to see your next event here.";
+  document.getElementById("up-next-countdown").textContent = next ? timeUntil(next, now) : "";
+  document.getElementById("up-next-priority").textContent = next ? next.priority + " priority" : "";
+  document.getElementById("next-reminder").classList.toggle("starting-soon", Boolean(next && dueOffset(next, now) !== null));
+  // 分钟变化才重画列表，避免每秒替换用户正在操作的按钮。 / Redraw lists on minute changes, not every second.
+  const minute = Math.floor(now / 60000);
+  if (minute !== lastMinute) { renderLists(now); lastMinute = minute; }
+  checkAlerts(now);
+}
+
+// 若错过较早的时点，只提醒最近的一轮。 / If earlier alert times were missed, use only the latest window.
+function dueOffset(reminder, now) {
+  const minutes = (eventTimestamp(reminder) - now) / 60000;
+  if (minutes <= 0) return null;
+  const eligible = alertMinutes[reminder.priority].filter(offset => minutes <= offset);
+  return eligible.length ? Math.min(...eligible) : null;
+}
+
+// 提醒不受列表筛选影响；同一时间多条按先后依次显示。 / Alerts ignore the list filter and appear one at a time.
+function checkAlerts(now) {
+  if (document.hidden) return;
+  if (activeReminder && (!reminders.includes(activeReminder) || eventTimestamp(activeReminder) <= now)) {
+    reminderDialog.close();
+    activeReminder = null;
+  }
+  if (!activeReminder) {
+    activeReminder = upcomingReminders(now).find(item => {
+      const offset = dueOffset(item, now);
+      return offset !== null && !item.acknowledged.includes(offset);
+    }) || null;
+    if (activeReminder) activeOffset = dueOffset(activeReminder, now);
+  }
+  if (!activeReminder) return;
+  document.getElementById("alert-title").textContent = activeReminder.title;
+  document.getElementById("alert-details").textContent = activeReminder.date + " at " + activeReminder.time;
+  document.getElementById("alert-countdown").textContent = timeUntil(activeReminder, now);
+  document.getElementById("alert-priority").textContent = activeReminder.priority + " priority";
+  if (!reminderDialog.open) reminderDialog.showModal();
+}
+
+function dismissAlert() {
+  if (!activeReminder) return;
+  // 确认当前及更早的提醒，刷新后也不重复。 / Acknowledge this and earlier windows, including after refresh.
+  const currentOffset = dueOffset(activeReminder, Date.now());
+  const latestOffset = currentOffset === null ? activeOffset : Math.min(activeOffset, currentOffset);
+  activeReminder.acknowledged = [...new Set([...activeReminder.acknowledged,
+    ...alertMinutes[activeReminder.priority].filter(offset => offset >= latestOffset)])];
+  saveReminders();
+  reminderDialog.close();
+  activeReminder = null;
+  render();
 }
 
 // 共用的输入设置：按位数分组，自动补符号，例如日期分成4、2、2位。
@@ -189,58 +280,61 @@ function isValidTime(value) {
 }
 
 setupNumericInput("event-date", [4, 2, 2], "-", isValidDate,
-  "Enter a valid date in YYYY-MM-DD format.");
+  "Enter a real date using 8 digits: YYYYMMDD.");
 setupNumericInput("event-time", [2, 2], ":", isValidTime,
-  "Enter a valid 24-hour time, from 00:00 to 23:59.");
+  "Enter 4 digits from 0000 to 2359 (24-hour time).");
 
-// 修改表单后允许再次保存，并清除旧反馈。 / Editing allows a new save and clears the old feedback.
-reminderForm.addEventListener("input", () => {
+// 编辑清除旧反馈，筛选不会重置表单。 / Editing clears old feedback; filtering does not reset the form.
+reminderForm.addEventListener("input", event => {
   saveStatus = "idle";
+  if (event.target.id === "event-name") inputErrors["event-name"] = "";
   render();
 });
 
-// 点击Save或按Enter都会到这里。 / Save clicks and Enter use the same submit handler.
 reminderForm.addEventListener("submit", event => {
   event.preventDefault();
-  // 已保存就不再加入数组；仍根据状态显示确认。 / A saved entry is not added again; redraw its confirmation.
-  if (saveStatus === "saved") {
+  if (saveStatus === "saved") return;
+  // Save和Enter都检查每一项，直接指出哪里要修改。 / Both Save and Enter validate each field.
+  inputErrors["event-name"] = eventName.value.trim() ? "" : "Enter an event name.";
+  inputErrors["event-date"] = isValidDate(eventDate.value) ? "" : "Enter a real date using 8 digits: YYYYMMDD.";
+  inputErrors["event-time"] = isValidTime(eventTime.value) ? "" : "Enter 4 digits from 0000 to 2359 (24-hour time).";
+  const timestamp = new Date(eventDate.value + "T" + eventTime.value);
+  if (!inputErrors["event-date"] && !inputErrors["event-time"]) {
+    // 夏令时跳过的本地时间不能悄悄改成另一个时间。 / Reject a local time skipped by a daylight-saving change.
+    const [hour, minute] = eventTime.value.split(":").map(Number);
+    if (timestamp.getHours() !== hour || timestamp.getMinutes() !== minute) {
+      inputErrors["event-time"] = "This time does not exist on that date in your time zone. Choose another time.";
+    } else if (timestamp.getTime() <= Date.now()) {
+      inputErrors["event-time"] = "Choose a future date and time. Times use your device clock.";
+    }
+  }
+  const firstInvalid = Object.keys(inputErrors).find(id => inputErrors[id]);
+  if (firstInvalid) {
+    saveStatus = "error";
     render();
+    document.getElementById(firstInvalid).focus();
     return;
   }
-
   const selectedPriority = reminderForm.querySelector('input[name="priority"]:checked');
-  const valid = eventName.value.trim() !== "" &&
-    isValidDate(eventDate.value) && isValidTime(eventTime.value) &&
-    selectedPriority !== null;
-
-  if (valid) {
-    const reminder = {
-      title: eventName.value.trim(),
-      date: eventDate.value,
-      time: eventTime.value,
-      priority: selectedPriority.value.charAt(0).toUpperCase() + selectedPriority.value.slice(1)
-    };
-    reminders.push(reminder);
-    saveReminders();
-    lastSavedReminder = reminder;
-    saveStatus = "saved";
-    inputErrors["event-date"] = "";
-    inputErrors["event-time"] = "";
-    // 只在成功保存时清空一次，筛选和重画不会清空输入。 / Reset once after saving; filtering and redrawing keep input.
-    reminderForm.reset();
-  } else {
-    saveStatus = "error";
-  }
-
-  // 先改数据和状态，再统一更新页面。 / Change data and state first, then redraw the page.
+  const priority = selectedPriority ? selectedPriority.value : "low";
+  const reminder = {
+    title: eventName.value.trim(), date: eventDate.value, time: eventTime.value,
+    priority: priority.charAt(0).toUpperCase() + priority.slice(1), acknowledged: []
+  };
+  reminders.push(reminder);
+  lastSavedReminder = reminder;
+  saveStatus = "saved";
+  saveReminders();
+  reminderForm.reset();
   render();
 });
 
-// 读取选项，更新状态，再重画列表。 / Read the choice, update state, then redraw.
-prioritySelect.addEventListener("change", event => {
-  priorityFilter = event.target.value;
-  render();
-});
-
-// 初次打开也根据状态显示页面。 / Draw the initial page from state too.
+prioritySelect.addEventListener("change", event => { priorityFilter = event.target.value; render(); });
+document.getElementById("dismiss-reminder").addEventListener("click", dismissAlert);
+// Escape等同于Got it。 / Escape acknowledges the alert too.
+reminderDialog.addEventListener("cancel", event => { event.preventDefault(); dismissAlert(); });
+// 返回页面或唤醒电脑时重新核对，不承诺后台闹钟。 / Recheck on return or wake; this is not a background alarm.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) updateTime(); });
+window.addEventListener("focus", updateTime);
 render();
+setInterval(updateTime, 1000);
