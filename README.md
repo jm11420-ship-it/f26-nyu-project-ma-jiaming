@@ -12,11 +12,11 @@
 
 **Live page** — https://jm11420-ship-it.github.io/f26-nyu-project-ma-jiaming/
 
-**Current status** — The November 30 changes are tested in the local preview. Publishing this version and checking it on GitHub Pages are still pending.
+**Current status** — The final version is published on GitHub Pages and has been checked in a fresh browser without signing in.
 
 **Self-check**
 
-| Acceptance criterion | Local preview result |
+| Acceptance criterion | Public-page result |
 | --- | --- |
 | Save a name, date, and time. | Done — the event appears with a confirmation. |
 | Stop empty or invalid entries and explain the problem. | Done — messages appear beside the fields. |
@@ -29,7 +29,7 @@
 - [x] Show specific date/time errors on Save and Enter (feedback).
 - [x] Replace the fixed reminder example and inactive Got it button (page audit).
 - Also added default Low, soonest-first order, removal, a collapsed Past events section, and Up next in the empty desktop area.
-- **Cut:** closed-page notifications and phone alarm integration. This version shows orange prompts inside the open page, using the device clock. It does not send background notifications.
+- **Cut:** closed-page notifications and phone alarm integration, to keep this class version small and manageable. This version shows orange prompts inside the open page, using the device clock. It does not send background notifications.
 
 **Reminder timing** — Low: 30 minutes before. Medium: 60 and 30 minutes before. High: 1 day, 60 minutes, and 30 minutes before. Got it acknowledges that alert; the next scheduled alert can still appear. Opening the page late shows only the latest relevant alert. Times follow the device's local time zone.
 
@@ -40,15 +40,15 @@
 1. Add tomorrow's 5 PM group meeting as High priority. Refresh and try to find it again.
 2. Find high-priority events, then return to all upcoming events.
 
-**What my user test showed** — A classmate saved an event successfully, but needed my hint to find the priority filter. I gave the filter a clearer label and blue background. The classmate did not test refreshing; that result is still untested by a peer. Other feedback led to clearer errors, default Low, and the desktop layout change.
+**What my user test showed** — A classmate saved an event successfully, but needed my hint to find the priority filter. I gave the filter a clearer label and blue background. The classmate did not test refreshing; that result is still untested by a peer. A phone/narrow-screen peer test was not recorded. Other feedback led to clearer errors, default Low, and the desktop layout change.
 
-**Implementation checks** — Assisted browser tests passed for save/refresh/reopen, invalid entries, filtering with an unfinished form, duplicate Save clicks, removal, and 375px/1440px layouts. A controlled clock crossed the alert times to check popups, queued events, and Got it after refresh. No uncaught JavaScript errors. These are implementation checks, not another classmate test.
+**Implementation checks** — Public-page checks passed for save/refresh/reopen, invalid entries, filtering, duplicate saves, removal, and 375px/1440px layouts. Controlled-clock tests also checked alert timing, queued events, and Got it after refresh. The Console showed no errors. These were assisted implementation checks, not another classmate test.
 
 **Changes since Week 4** — Kept the blue/orange colors and simple form. Added the event list for reviewing entries and placed a real Up next card below the desktop introduction. The orange reminder now appears as a popup instead of a fixed example.
 
 **The hardest problem and solution** — Keeping the saved data, filtered list, and reminder prompts consistent. Handlers update the same event array; the page reads that state, while localStorage keeps it after a refresh.
 
-**Next** — Get feedback on this preview, then publish and repeat the checks on the public page. With more time, explore reminders that work after the page is closed.
+**Next** — With more time, I would explore reminders that work after the page is closed.
 
 **AI use** — I discussed the reminder scope with AI and used its help to implement and test storage, local-time alerts, and layout changes.
 
