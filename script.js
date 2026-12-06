@@ -34,7 +34,7 @@ let saveStatus = "idle";
 let priorityFilter = "All";
 let activeReminder = null;
 let activeOffset = null;
-let lastMinute = null;
+let lastUpcomingCount = null;
 const inputErrors = { "event-name": "", "event-date": "", "event-time": "" };
 
 // 保存完整数组，也记住已确认的提醒。 / Save every event, including acknowledged alerts.
@@ -108,6 +108,7 @@ function makeReminderCard(reminder, past) {
 
 function renderLists(now) {
   const upcoming = upcomingReminders(now);
+  lastUpcomingCount = upcoming.length;
   const visible = upcoming.filter(matchesPriority);
   reminderList.replaceChildren();
   visible.forEach(item => reminderList.appendChild(makeReminderCard(item, false)));
@@ -128,9 +129,11 @@ function renderLists(now) {
   past.forEach(item => pastList.appendChild(makeReminderCard(item, true)));
 }
 
-function render() {
+function render(redrawLists = true) {
   const now = Date.now();
-  renderLists(now);
+  // 输入反馈不重建列表，避免失焦时移除即将被点击的按钮。
+  // Keep list buttons in place while updating input feedback, including on blur.
+  if (redrawLists) renderLists(now);
   if (saveStatus === "saved" && lastSavedReminder) {
     saveMessage.textContent = "Reminder saved. " + lastSavedReminder.title + " was added.";
     if (!matchesPriority(lastSavedReminder)) saveMessage.textContent += " Choose All to see it; your current filter hides it.";
@@ -157,19 +160,22 @@ function updateTime() {
       month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
       hourCycle: "h23", timeZoneName: "short"
     });
-  const next = upcomingReminders(now)[0];
+  const upcoming = upcomingReminders(now);
+  const next = upcoming[0];
   document.getElementById("up-next-title").textContent = next ? next.title : "Nothing coming up yet";
   document.getElementById("up-next-details").textContent = next ? next.date + " at " + next.time : "Add a reminder to see your next event here.";
   document.getElementById("up-next-countdown").textContent = next ? timeUntil(next, now) : "";
   document.getElementById("up-next-priority").textContent = next ? next.priority + " priority" : "";
   document.getElementById("next-reminder").classList.toggle("starting-soon", Boolean(next && dueOffset(next, now) !== null));
-  // 分钟变化才重画列表，避免每秒替换用户正在操作的按钮。 / Redraw lists on minute changes, not every second.
-  const minute = Math.floor(now / 60000);
-  if (minute !== lastMinute) { renderLists(now); lastMinute = minute; }
+  // 只有事项移入或移出过去列表时才重画，时钟刷新不打断按钮焦点。
+  // Redraw when events move between upcoming and past; clock ticks keep button focus.
+  if (upcoming.length !== lastUpcomingCount) renderLists(now);
   checkAlerts(now);
 }
 
 // 若错过较早的时点，只提醒最近的一轮。 / If earlier alert times were missed, use only the latest window.
+// 例如High只剩20分钟：[1440,60,30]都符合，取30；null表示现在不用提醒。
+// High with 20 minutes left matches [1440,60,30]; choose 30. null means no alert is due.
 function dueOffset(reminder, now) {
   const minutes = (eventTimestamp(reminder) - now) / 60000;
   if (minutes <= 0) return null;
@@ -202,6 +208,8 @@ function checkAlerts(now) {
 function dismissAlert() {
   if (!activeReminder) return;
   // 确认当前及更早的提醒，刷新后也不重复。 / Acknowledge this and earlier windows, including after refresh.
+  // High在60分钟窗口确认会存[1440,60]，后面的30分钟窗口仍会提醒。
+  // Confirming High in the 60-minute window stores [1440,60]; the later 30-minute alert remains.
   const currentOffset = dueOffset(activeReminder, Date.now());
   const latestOffset = currentOffset === null ? activeOffset : Math.min(activeOffset, currentOffset);
   activeReminder.acknowledged = [...new Set([...activeReminder.acknowledged,
@@ -260,7 +268,7 @@ function setupNumericInput(id, groups, separator, isValid, message) {
   input.addEventListener("blur", () => {
     const invalid = input.value !== "" && !isValid(input.value);
     inputErrors[id] = invalid ? message : "";
-    render();
+    render(false);
   });
 }
 
@@ -288,7 +296,7 @@ setupNumericInput("event-time", [2, 2], ":", isValidTime,
 reminderForm.addEventListener("input", event => {
   saveStatus = "idle";
   if (event.target.id === "event-name") inputErrors["event-name"] = "";
-  render();
+  render(false);
 });
 
 reminderForm.addEventListener("submit", event => {

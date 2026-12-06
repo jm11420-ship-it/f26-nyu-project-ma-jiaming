@@ -144,9 +144,9 @@ This first version keeps new reminders on the current page. Refreshing returns t
 
 ## Data and HTML generation
 
-The `reminders` array contains five example student events. Each object has `title`, `date`, `time`, and `priority`, matching the information in the form. The dates are demonstration data, not an actual class schedule.
+The `reminders` array starts empty for a new browser and loads saved events from localStorage. Each object has `title`, `date`, `time`, `priority`, and an `acknowledged` array for reminder windows already confirmed.
 
-`render()` clears `reminder-list` and loops through `reminders`. `matchesPriority(reminder)` decides which items to show; the latest save gets “Just added.” It also computes the visible and total counts and shows form feedback. Saving or filtering changes state, then calls `render()`. The page calls it once at startup too.
+Saving or filtering updates state, then `render()` redraws the sorted lists, counts, and feedback. `matchesPriority()` chooses which upcoming events to show. Input feedback uses `render(false)` to keep list buttons in place. `dueOffset()` picks the current reminder window; Got it saves that window in `acknowledged`, so reloading does not repeat it.
 
 ## Structure Audit — October 26, 2026
 
