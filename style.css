@@ -29,6 +29,11 @@ body {
   max-width: 1280px;
   margin: 0 auto;
   padding: 24px 16px;
+  /* 给iPhone顶部和底部手势区留空。 / Leave room for iPhone screen insets and the home indicator. */
+  padding-top: max(24px, env(safe-area-inset-top));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
   background: var(--background);
   color: var(--text);
   font-family: "Inter", Arial, sans-serif;
@@ -390,8 +395,8 @@ footer {
    A4 annotation: pair introduction/form and date/time on wide screens; base styles serve mobile. */
 @media (min-width: 768px) {
   body {
-    padding-top: 48px;
-    padding-bottom: 48px;
+    padding-top: max(48px, env(safe-area-inset-top));
+    padding-bottom: max(48px, env(safe-area-inset-bottom));
   }
 
   .intro-form {
